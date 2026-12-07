@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Neon Derby Soccer — Blue vs Red</title>
+<style>
+  body{margin:0;background:#07130c;color:#fff;font-family:Arial,sans-serif;text-align:center}
+  h1{margin:10px 0 2px;font-size:34px;letter-spacing:2px}
+  p{margin:2px 0 8px;color:#cfe8d4}
+  canvas{background:#177a3a;border:4px solid #fff;border-radius:10px;box-shadow:0 12px 40px #000}
+</style>
+</head>
+<body>
+<h1>NEON DERBY SOCCER</h1>
+<p>Move: WASD / arrows &nbsp; Shoot: Space or click &nbsp; Sprint: Shift &nbsp; Restart: R</p>
+<canvas id="game" width="1100" height="620"></canvas>
+<script>
+const c=document.getElementById('game'),x=c.getContext('2d');
+const W=1100,H=620,keys={};
+let state='play',time=90,score=[0,0],last=performance.now(),flash=0;
+const ball={x:W/2,y:H/2,vx:3,vy:1.4,r:11};
+function team(color,dir){return Array.from({length:6},(_,i)=>({x:dir<0?150+i%3*150:W-150-i%3*150,y:120+Math.floor(i/3)*300+(i%2)*60,homeX:dir<0?150+i%3*150:W-150-i%3*150,homeY:120+Math.floor(i/3)*300+(i%2)*60,color,dir,r:16}));}
+let blue=team('#1e6bff',-1),red=team('#e63b3b',1),hero=blue[4];
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')shoot();if(e.key.toLowerCase()==='r')resetMatch();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+c.addEventListener('click',shoot);
+function resetKickoff(dir){ball.x=W/2;ball.y=H/2;ball.vx=dir*3;ball.vy=(Math.random()-0.5)*3;blue=team('#1e6bff',-1);red=team('#e63b3b',1);hero=blue[4];}
+function resetMatch(){score=[0,0];time=90;state='play';resetKickoff(1);}
+function shoot(){if(state!=='play')return;const dx=ball.x-hero.x,dy=ball.y-hero.y,d=Math.hypot(dx,dy);if(d<70){ball.vx=dx/d*11+4;ball.vy=dy/d*11;flash=8;}}
+function movePlayer(p,tx,ty,speed,dt){const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy)||1;const s=Math.min(d,speed*dt);p.x+=dx/d*s;p.y+=dy/d*s;}
+function update(dt){
+  if(state!=='play')return;
+  time-=dt;if(time<=0){time=0;state='end';return;}
+  const sp=(keys.shift?340:230)*dt;
+  if(keys.w||keys.arrowup)hero.y-=sp;if(keys.s||keys.arrowdown)hero.y+=sp;
+  if(keys.a||keys.arrowleft)hero.x-=sp;if(keys.d||keys.arrowright)hero.x+=sp;
+  hero.x=Math.max(30,Math.min(W-30,hero.x));hero.y=Math.max(60,Math.min(H-30,hero.y));
+  blue.forEach((p,i)=>{if(p!==hero)movePlayer(p,p.homeX+(ball.x-W/2)*0.18,p.homeY+(ball.y-H/2)*0.15,120,dt);});
+  red.forEach((p,i)=>{const target=i<2?ball:{x:p.homeX+(ball.x-W/2)*0.2,y:p.homeY+(ball.y-H/2)*0.18};movePlayer(p,target.x,target.y,i<2?175:125,dt);});
+  [...blue,...red].forEach(p=>{const dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);if(d<p.r+ball.r&&d>0){ball.vx=dx/d*6+(p.dir<0?2.2:-2.2);ball.vy=dy/d*6;}});
+  ball.x+=ball.vx;ball.y+=ball.vy;ball.vx*=0.992;ball.vy*=0.992;
+  if(ball.y<55||ball.y>H-25)ball.vy*=-1;
+  const inGoal=ball.y>H/2-75&&ball.y<H/2+75;
+  if(ball.x<25){if(inGoal){score[1]++;flash=30;resetKickoff(1);}else ball.vx=Math.abs(ball.vx);}
+  if(ball.x>W-25){if(inGoal){score[0]++;flash=30;resetKickoff(-1);}else ball.vx=-Math.abs(ball.vx);}
+  ball.y=Math.max(48,Math.min(H-18,ball.y));
+}
+function drawPitch(){
+  for(let i=0;i<10;i++){x.fillStyle=i%2?'#147033':'#1a843f';x.fillRect(i*W/10,40,W/10,H-40);}
+  x.strokeStyle='#fff';x.lineWidth=4;x.strokeRect(25,55,W-50,H-80);
+  x.beginPath();x.moveTo(W/2,55);x.lineTo(W/2,H-25);x.stroke();
+  x.beginPath();x.arc(W/2,H/2,85,0,7);x.stroke();
+  x.strokeRect(25,H/2-150,150,300);x.strokeRect(W-175,H/2-150,150,300);
+  x.fillStyle='#fff';x.fillRect(5,H/2-75,20,150);x.fillRect(W-25,H/2-75,20,150);
+  x.strokeStyle='#dfe';for(let i=0;i<6;i++){x.beginPath();x.moveTo(5,H/2-75+i*30);x.lineTo(25,H/2-75+i*30);x.stroke();x.beginPath();x.moveTo(W-25,H/2-75+i*30);x.lineTo(W-5,H/2-75+i*30);x.stroke();}
+}
+function drawPlayer(p){
+  x.fillStyle='rgba(0,0,0,.3)';x.beginPath();x.ellipse(p.x,p.y+16,17,6,0,0,7);x.fill();
+  x.fillStyle=p.color;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill();
+  x.fillStyle='#ffd9b3';x.beginPath();x.arc(p.x,p.y-4,8,0,7);x.fill();
+  x.fillStyle='#fff';x.fillRect(p.x-10,p.y+6,20,5);
+  if(p===hero){x.strokeStyle='#ffe600';x.lineWidth=4;x.beginPath();x.arc(p.x,p.y,23,0,7);x.stroke();}
+}
+function draw(){
+  x.fillStyle='#07130c';x.fillRect(0,0,W,H);drawPitch();
+  [...blue,...red].forEach(drawPlayer);
+  x.fillStyle='#fff';x.beginPath();x.arc(ball.x,ball.y,ball.r,0,7);x.fill();
+  x.fillStyle='#111';x.beginPath();x.arc(ball.x,ball.y,4,0,7);x.fill();
+  x.fillStyle='rgba(0,0,0,.75)';x.fillRect(W/2-230,0,460,48);
+  x.fillStyle='#fff';x.font='bold 30px Arial';x.textAlign='center';
+  const mm=Math.floor(time/60),ss=String(Math.floor(time%60)).padStart(2,'0');
+  x.fillText(`BLUE ${score[0]}  -  ${score[1]} RED    ${mm}:${ss}`,W/2,35);
+  if(flash>0){x.fillStyle='rgba(255,230,0,.25)';x.fillRect(0,0,W,H);x.fillStyle='#ffe600';x.font='bold 72px Arial';x.fillText('GOAL!',W/2,H/2);flash--;}
+  if(state==='end'){x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.font='bold 64px Arial';x.fillText('FULL TIME',W/2,H/2-40);x.font='bold 42px Arial';x.fillText(`BLUE ${score[0]} - ${score[1]} RED`,W/2,H/2+25);x.font='28px Arial';x.fillText('Press R to play again',W/2,H/2+80);}
+}
+function loop(now){const dt=Math.min(0.033,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+// Screenshot hooks: deterministic scenes for cover, action and full-time shots.
+window.__scene=n=>{resetMatch();if(n===1){score=[2,1];time=63;ball.x=760;ball.y=300;hero.x=700;hero.y=320;}if(n===2){score=[3,2];time=0;state='end';}draw();};
+</script>
+</body>
+</html>
